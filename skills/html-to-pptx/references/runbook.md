@@ -1,27 +1,42 @@
 # 실행 방법
 
-`S`는 현재 사용하는 `SKILL.md`가 들어 있는 폴더의 절대 경로다. 저장소를 복제한 위치와 에이전트의 스킬 설치 위치 모두 가능하다. 작업 폴더는 스킬 바깥에 새로 만들고 원본을 보존한다.
+`S`는 현재 사용하는 `SKILL.md`가 있는 폴더의 절대 경로다. 프로젝트에 `npx skills add`로 설치했다면 아래 기본 경로를 쓴다. 저장소를 복제했다면 `S="$PWD/skills/html-to-pptx"`를 쓰고, 그 밖의 경우에는 실제 설치 경로를 지정한다.
 
 ```bash
-S="$PWD/skills/html-to-pptx"  # 저장소 루트에서 실행하는 경우
+S="$PWD/.agents/skills/html-to-pptx"
 D="$S/scripts/deck.py"
+R="${XDG_DATA_HOME:-$HOME/.local/share}/html-to-pptx"
+if [ -z "${HTML_PPTX_RUNTIME:-}" ] && [ -x "$R/python/bin/python3" ]; then
+  export HTML_PPTX_RUNTIME="$R"
+fi
 python3 "$D" doctor
 ```
 
-기본값은 현재 Python 인터프리터, `PATH`의 Node.js, 스크립트 위치에서 찾은 Node 모듈이다. 에이전트 계정, API 키, 전용 SDK는 필요하지 않다. `doctor` 출력에는 로컬 경로가 포함될 수 있다.
+별도 설정이 없으면 현재 Python 인터프리터와 `PATH`의 Node.js를 사용한다. `doctor` 출력에는 로컬 경로가 포함될 수 있다. 작업 결과는 스킬 폴더 밖에 보관하고 원본을 보존한다.
 
 ### 의존성 준비
 
-Python 3.10 이상과 Node.js 20 이상, npm을 사용한다. 필요한 모듈이 없으면 쓰기 가능한 스킬 복사본과 별도 가상 환경에서 준비한다. 설치가 끝나면 에이전트 없이도 아래 CLI 명령을 사용할 수 있다.
+변환에는 Python 3.10 이상, Node.js 20 이상과 npm이 필요하다. [Skills CLI를 통한 설치](https://github.com/TykanN/html-to-pptx#for-ai-agents)에는 Node.js 22.20.0 이상을 사용한다. 위 환경 검사를 통과하면 이 절차를 생략한다. 이미 준비한 실행 환경이 있다면 아래 설정을 먼저 확인한다.
+
+처음 설치할 때는 스킬 폴더를 수정하지 않도록 사용자 전용 경로에서 의존성을 준비한다. macOS와 Linux에서 다음 명령을 사용한다.
 
 ```bash
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r "$S/scripts/requirements.txt"
-npm ci --prefix "$S/scripts" --ignore-scripts --no-audit --no-fund
-"$S/scripts/node_modules/.bin/playwright" install chromium --only-shell
-python "$D" doctor
+export HTML_PPTX_RUNTIME="${XDG_DATA_HOME:-$HOME/.local/share}/html-to-pptx"
+(
+  set -eu
+  R="$HTML_PPTX_RUNTIME"
+  test -f "$S/SKILL.md"
+  python3 -m venv "$R/python"
+  "$R/python/bin/python3" -m pip install -r "$S/scripts/requirements.txt"
+  mkdir -p "$R/node"
+  cp "$S/scripts/package.json" "$S/scripts/package-lock.json" "$R/node/"
+  npm ci --prefix "$R/node" --ignore-scripts --no-audit --no-fund
+  "$R/node/node_modules/.bin/playwright" install chromium --only-shell
+)
+python3 "$D" doctor
 ```
+
+설치가 끝나면 [설치 가이드의 3단계](https://github.com/TykanN/html-to-pptx#for-ai-agents)에 따라 `tests/sample.html`을 변환하고 `audit.json`을 확인한다.
 
 ### 이미 준비된 환경 사용
 
