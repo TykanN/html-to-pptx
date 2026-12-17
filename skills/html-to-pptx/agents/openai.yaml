@@ -1,0 +1,4 @@
+interface:
+  display_name: "HTML to PowerPoint"
+  short_description: "HTML을 편집 가능한 PPTX로 변환하고 전 장의 화면과 데이터를 비교합니다"
+  default_prompt: "$html-to-pptx 로 첨부 HTML을 편집 가능한 PPTX로 만들고 실제 PowerPoint에서 전체 페이지를 대조해 주세요."
