@@ -1,14 +1,15 @@
 """Create a fresh native draft. Source decks are read-only."""
 from pathlib import Path
 from zipfile import ZipFile,ZIP_DEFLATED
-import math,posixpath,subprocess,os,json,collections
+import math,posixpath
 from PIL import Image
 from lxml import etree as ET
-from runtime import HERE, env, node, folder, read_json, write_json, digest, child
+from runtime import folder, read_json, write_json, digest, child
 from office import (find,get,sub,local,tag,ns,parse,xml,xfrm,apply_shape,apply_table,apply_group,apply_pic,strip_effects,cname)
 from assets import relname,target,attr,links
 from chart import chart_xml
 from plan import SYNC
+from stage import export
 def check(v,msg):
     if not v:raise ValueError(msg)
 def validate(plan,src,job,base):
@@ -64,6 +65,16 @@ def finish(plan,stage,out):
         pres=parse(parts['ppt/presentation.xml']);ll=links(z,'ppt/presentation.xml')
         order=[ll[attr(e,'id')] for e in find(pres,'p:sldIdLst/p:sldId')]
     check(len(order)==len(plan['slides']),'PowerPoint page count changed on export')
+    # Templates can carry stale slide counts, headings and titles from another file.
+    if 'docProps/app.xml' in parts:
+        app=parse(parts['docProps/app.xml'])
+        for elem in list(app):
+            prop=local(elem)
+            if prop=='Slides':elem.text=str(len(order))
+            elif prop=='HiddenSlides':elem.text='0'
+            elif prop=='Notes':elem.text=str(sum(part.startswith('ppt/notesSlides/') and part.endswith('.xml') for part in parts))
+            elif prop in ('HeadingPairs','TitlesOfParts','PresentationFormat','Words','Paragraphs'):app.remove(elem)
+        parts['docProps/app.xml']=xml(app)
     typ=parse(parts['[Content_Types].xml'])
     num=0
     for part,page in zip(order,plan['slides']):
@@ -142,13 +153,10 @@ def assemble(args):
     if src.get('base'):check(base and base.is_file() and digest(base)==src['base'],'Missing or changed original PPTX')
     validate(plan,src,job,base)
     dst=folder(args.out);write_json(dst/'plan.json',plan)
-    with (dst/'stage.log').open('w') as log:
-        run=subprocess.run([node(),'--max-old-space-size=6144',str(HERE/'stage.mjs'),str(base or ''),str(job)],env=env(),cwd=dst,stdout=log,stderr=subprocess.STDOUT)
-    if run.returncode:raise ValueError('Native export failed: '+(dst/'stage.log').read_text()[-1100:])
+    export(plan,base,job,dst)
     result=dst/'draft.pptx'
     finish(plan,dst/'stage.pptx',result)
     print("Draft:",result)
     from inspect_pptx import report
     from argparse import Namespace
     return report(Namespace(deck=result,job=job,plan=dst/'plan.json',json=dst/'audit.json'))
-

@@ -14,11 +14,12 @@
 !/tools/*.py
 !/tests/*.py
 !/skills/html-to-pptx/SKILL.md
-!/skills/html-to-pptx/agents/openai.yaml
 !/skills/html-to-pptx/references/*.md
 !/skills/html-to-pptx/references/viewer.html
 !/skills/html-to-pptx/scripts/*.py
-!/skills/html-to-pptx/scripts/*.mjs
+!/skills/html-to-pptx/scripts/package.json
+!/skills/html-to-pptx/scripts/package-lock.json
+!/skills/html-to-pptx/scripts/requirements.txt
 !/skills/html-to-pptx/scripts/*.cjs
 !/skills/html-to-pptx/scripts/schema/Program.cs
 !/skills/html-to-pptx/scripts/schema/OfficeValidator.csproj

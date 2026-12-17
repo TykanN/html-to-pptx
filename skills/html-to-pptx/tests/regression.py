@@ -13,6 +13,8 @@ from plan import SYNC
 from assets import xml
 from office import find,get,sub,tag,xml as serialize
 from html import escape
+from pptx import Presentation
+from unittest.mock import patch
 def need(p,msg):
     if not p:raise AssertionError(msg)
 def run(*args,code=0):
@@ -59,20 +61,38 @@ def corrupt(deck,path):
 def test(root):
     capture=root/'capture';build=root/'build'
     run('capture',BASE/'sample.html','--out',capture,'--selector','.slide','--viewport','980x620')
-    run('build',capture,'--out',build)
+    # Building a measured plan is Python-only. No agent, browser or Node on PATH.
+    with patch.dict(os.environ, {'PATH':'', 'RUNTIME_NODE':'', 'HTML_PPTX_RUNTIME':''}):
+        run('build',capture,'--out',build)
+    with zipfile.ZipFile(build/'draft.pptx') as deck:
+        props=xml(deck.read('docProps/app.xml'))
+        need(props.findtext('{*}Slides')=='3', 'stale template slide count')
+        need('docProps/thumbnail.jpeg' not in deck.namelist(),'stale template thumbnail')
+        core=xml(deck.read('docProps/core.xml'))
+        need(not core.findtext('{*}lastModifiedBy') and not core.findtext('{*}creator'),'inherited template identity')
     tally=read_json(build/'audit.json')['totals']
     for key,expected in dict(tables=1,charts=1,workbooks=1,bullets=5,slides=3,shadows=0,htmlCells=10).items():need(tally[key]==expected,key)
     spec=next(q['spec']for q in read_json(build/'plan.json')['slides'][1]['items']if q['k']=='chart')
     need(spec['plot']==[100,155,700,240] and round(spec['gap'])==33,'plot not fitted to actual CSS bars')
     before=digest(build/'draft.pptx')
+    # Distinct note text checks actual slide identity through a move, insertion and deletion.
+    source=Presentation(str(build/'draft.pptx'))
+    for index,slide in enumerate(source.slides,1):
+        slide.notes_slide.notes_text_frame.text=f'Fixture {index}'
+    annotated=root/'annotated.pptx'
+    source.save(str(annotated))
+    annotated_hash=digest(annotated)
     merged=root/'recapture'
-    run('capture',BASE/'sample.html','--out',merged,'--selector','.slide','--base',build/'draft.pptx','--viewport','980x620',code=2)
+    run('capture',BASE/'sample.html','--out',merged,'--selector','.slide','--base',annotated,'--viewport','980x620',code=2)
     plan=read_json(merged/'plan.json')
     need([x['id']for x in plan['unresolved']]==['baseMap'],'existing slides require review')
     plan.update(baseMap=[3,None,1],unresolved=[])
     write_json(merged/'map.json',plan)
     run('build',merged,'--plan',merged/'map.json','--out',root/'remapped')
-    need(digest(build/'draft.pptx')==before,'base changed')
+    need(digest(build/'draft.pptx')==before and digest(annotated)==annotated_hash,'base changed')
+    mapped=Presentation(str(root/'remapped'/'draft.pptx'))
+    notes=[s.notes_slide.notes_text_frame.text if s.has_notes_slide else None for s in mapped.slides]
+    need(notes==['Fixture 3',None,'Fixture 1'],'notes no longer match retained slides')
     chart=root/'chart-fixture.html';chart.write_text(fixture(),encoding='utf8')
     run('capture',chart,'--selector','.slide','--viewport','900x540','--out',root/'charts')
     run('build',root/'charts','--out',root/'all')
@@ -92,12 +112,11 @@ def test(root):
     run('verify',root/'proof',code=2)
     need(not (root/'proof'/'verified.json').exists(),'unexpected verified result')
     run('record',merged,'--build',root/'remapped','--out',root/'recipe')
-    run('replay',root/'recipe','--html',BASE/'sample.html','--base',build/'draft.pptx','--out',root/'replay')
+    run('replay',root/'recipe','--html',BASE/'sample.html','--base',annotated,'--out',root/'replay')
     need(digest(root/'replay'/'reproduced.pptx')==digest(root/'remapped'/'draft.pptx'),'same-input reproduction changed')
-    run('replay',root/'recipe','--html',chart,'--base',build/'draft.pptx','--out',root/'invalid-replay',code=1)
+    run('replay',root/'recipe','--html',chart,'--base',annotated,'--out',root/'invalid-replay',code=1)
     need(not (root/'invalid-replay').exists(),'cached layout reused for a changed source')
     print('Regression checks passed. No desktop PowerPoint verification was requested by this test.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True)
     test(folder(p.parse_args().out))
-

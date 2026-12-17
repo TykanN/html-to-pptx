@@ -1,14 +1,39 @@
 # 실행 방법
 
-이 문서에서 `S`는 이 스킬의 `SKILL.md`가 있는 폴더다. 다른 위치에서 실행해도 된다. 각 작업 디렉터리는 새 이름을 사용한다. 원본과 스킬 폴더에 결과를 쓰지 않는다.
+`S`는 현재 사용하는 `SKILL.md`가 들어 있는 폴더의 절대 경로다. 저장소를 복제한 위치와 에이전트의 스킬 설치 위치 모두 가능하다. 작업 폴더는 스킬 바깥에 새로 만들고 원본을 보존한다.
 
 ```bash
-S="${CODEX_HOME:-$HOME/.codex}/skills/html-to-pptx"
+S="$PWD/skills/html-to-pptx"  # 저장소 루트에서 실행하는 경우
 D="$S/scripts/deck.py"
 python3 "$D" doctor
 ```
 
-기본 환경은 로컬 Codex 런타임이다. Python 3.10 이상에서 `lxml`, `openpyxl`, `Pillow`, `xlsxwriter`, `numpy`와 Node의 `@oai/artifact-tool`, `playwright`, 로컬 Chromium을 쓴다. PDF를 비교할 때 `pdfinfo`와 `pdftoppm`이 필요하다. 필요한 경우 `HTML_PPTX_RUNTIME` 또는 `RUNTIME_PYTHON`, `RUNTIME_NODE`, `RUNTIME_NODE_MODULES`, `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`, `PDFINFO`, `PDFTOPPM`, `SOFFICE`로 이미 있는 실행 환경을 지정한다. 기존 환경이나 시스템 글꼴을 바꾸지 않는다. 미리보기와 스키마 검사는 선택 사항이다.
+기본값은 현재 Python 인터프리터, `PATH`의 Node.js, 스크립트 위치에서 찾은 Node 모듈이다. 에이전트 계정, API 키, 전용 SDK는 필요하지 않다. `doctor` 출력에는 로컬 경로가 포함될 수 있다.
+
+### 의존성 준비
+
+Python 3.10 이상과 Node.js 20 이상, npm을 사용한다. 필요한 모듈이 없으면 쓰기 가능한 스킬 복사본과 별도 가상 환경에서 준비한다. 설치가 끝나면 에이전트 없이도 아래 CLI 명령을 사용할 수 있다.
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r "$S/scripts/requirements.txt"
+npm ci --prefix "$S/scripts" --ignore-scripts --no-audit --no-fund
+"$S/scripts/node_modules/.bin/playwright" install chromium --only-shell
+python "$D" doctor
+```
+
+### 이미 준비된 환경 사용
+
+| 설정 | 용도 |
+|---|---|
+| `RUNTIME_PYTHON` | 가상 환경의 Python 실행 파일 |
+| `RUNTIME_NODE`, `RUNTIME_NODE_MODULES` | Node.js 실행 파일과 기존 `node_modules` 폴더 |
+| `PLAYWRIGHT_BROWSERS_PATH`, `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` | Playwright 브라우저 저장 위치 또는 직접 지정한 Chromium 실행 파일 |
+| `HTML_PPTX_RUNTIME` | `python/bin/python3`, `node/bin/node`, `node/node_modules`를 갖춘 공용 도구 폴더를 명시적으로 지정하는 경우 |
+| `PDFINFO`, `PDFTOPPM`, `SOFFICE` | PDF 비교용 Poppler 또는 미리보기용 LibreOffice의 실행 파일 |
+
+설치된 앱과 시스템 글꼴은 임의로 바꾸지 않는다. 미리보기와 스키마 검사는 선택 사항이다. 실제 앱에서 확인하지 못한 내용은 [검수 절차](review.md)에 따라 구분해 기록한다.
 
 ## 기준 화면 측정
 

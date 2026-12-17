@@ -1,6 +1,8 @@
 """Public, artificial test inputs only. No job folders or document contents required."""
 import csv
 import io
+import os
+import runpy
 from pathlib import Path
 import sys
 import unittest
@@ -44,6 +46,24 @@ class Results(unittest.TestCase):
         for rows in (lines[:-1], lines[:-1] + [lines[1]], [line + ",extra" for line in lines]):
             with self.assertRaises(ValueError):
                 score.read_trials(io.StringIO("\n".join(rows)))
+
+
+class StandaloneRuntime(unittest.TestCase):
+    script = ROOT / "skills" / "html-to-pptx" / "scripts" / "runtime.py"
+
+    def test_plain_interpreter_and_search_paths(self):
+        with patch.dict(os.environ, {"PATH": os.defpath}, clear=True):
+            runtime = runpy.run_path(str(self.script))
+            self.assertIsNone(runtime["RT"])
+            self.assertEqual(Path(runtime["preferred_python"]()), Path(sys.executable))
+            self.assertNotIn("NODE_PATH", runtime["env"]())
+
+    def test_explicit_dependency_directory_keeps_the_original_lookup(self):
+        modules = str(ROOT / "test modules")
+        with patch.dict(os.environ, {"RUNTIME_NODE_MODULES": modules, "NODE_PATH": "shared"}, clear=True):
+            runtime = runpy.run_path(str(self.script))
+            self.assertEqual(runtime["env"]()["NODE_PATH"], os.pathsep.join((modules, "shared")))
+            self.assertEqual(os.environ["NODE_PATH"], "shared")
 
 
 class Publication(unittest.TestCase):

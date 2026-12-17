@@ -20,12 +20,13 @@ benchmarks/observations.csv benchmarks/synthetic.py
 tools/check_repo.py tests/test_repo.py
 """.split())
 FILES.update("skills/html-to-pptx/" + name for name in """
-SKILL.md agents/openai.yaml references/native.md references/review.md
+SKILL.md references/native.md references/review.md
 references/runbook.md references/viewer.html tests/regression.py tests/sample.html
 scripts/assets.py scripts/browser.cjs scripts/build.py scripts/calibrate.py
 scripts/capture.cjs scripts/chart.py scripts/deck.py scripts/inspect_pptx.py
 scripts/office.py scripts/plan.py scripts/preflight.py scripts/repeat_job.py
-scripts/review.py scripts/runtime.py scripts/stabilize.py scripts/stage.mjs
+scripts/review.py scripts/runtime.py scripts/stabilize.py scripts/stage.py
+scripts/package.json scripts/package-lock.json scripts/requirements.txt
 scripts/schema/OfficeValidator.csproj scripts/schema/Program.cs
 """.split())
 

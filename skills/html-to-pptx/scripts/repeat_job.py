@@ -12,7 +12,7 @@ def need(ok,why):
 def signature(data):
     return digest(json.dumps(data,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False).encode('utf-8'))
 def engine():
-    names=('assets.py','browser.cjs','capture.cjs','plan.py','build.py','stage.mjs','office.py','chart.py')
+    names=('assets.py','browser.cjs','capture.cjs','plan.py','build.py','stage.py','office.py','chart.py')
     return {n:digest(HERE/n)for n in names}
 def record(args):
     job=args.job.resolve();draft=args.build.resolve()

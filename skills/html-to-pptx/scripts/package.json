@@ -1,0 +1,6 @@
+{
+  "name": "html-to-pptx-capture",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "dependencies": { "playwright": "1.66.0" }
+}
